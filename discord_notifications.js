@@ -48,7 +48,7 @@ async function parseBridgeValues(bridge, type) {
 	return b;
 }
 
-eventBus.on("fraudulent_claim", async (bridge, type, claim_num, sender_address, dest_address, claimant_address, data, amount, reward, stake, txid, txts, claim_txid) => {
+eventBus.on("fraudulent_claim", async (bridge, type, claim_num, sender_address, dest_address, claimant_address, data, amount, reward, stake, txid, txts, claim_txid, claim_txts) => {
 	const b = await parseBridgeValues(bridge, type);
 
 	const msg = new Discord.MessageEmbed().setColor('#912200');
@@ -64,16 +64,19 @@ eventBus.on("fraudulent_claim", async (bridge, type, claim_num, sender_address, 
 			{ name: "Stake", value: `${applyDecimals(stake, b.stake_asset_decimals)} ${b.stake_symbol}`, inline: true},
 			{ name: '\u200B', value: '\u200B' , inline: true}
 		)
+	const date = formatTimestamp(claim_txts);
+	if (date)
+		msg.addFields({ name: "Date", value: date });
 	sendToDiscord(msg);
 });
 
-eventBus.on("challenge", async (bridge, type, claim_num, address, stake_on, stake, challenge_txid, claim, valid_outcome) => {
+eventBus.on("challenge", async (bridge, type, claim_num, address, stake_on, stake, challenge_txid, claim, valid_outcome, challenge_txts) => {
 	if (!claim) return;
 	const b = await parseBridgeValues(bridge, type);
 
 	const msg = new Discord.MessageEmbed().setColor('#004491');
 	msg.setTitle(`Challenge on claim #${claim_num} on ${b.home_network} → ${b.foreign_network} bridge in ${b.network} network`)
-		.setDescription(`[Challenge tx in explorer](${getExplorerURL(b.network, 'tx', challenge_txid)})
+		.setDescription(`[Challenge tx in explorer](${getExplorerURL(b.network, 'tx', challenge_txid.replace(/-\d+$/, ''))})
 
 			${address} challenges claim #${claim_num}`)
 		.addFields(
@@ -87,6 +90,9 @@ eventBus.on("challenge", async (bridge, type, claim_num, address, stake_on, stak
 			{ name: "Valid outcome stake", value: `${applyDecimals(claim.stakes[valid_outcome], b.stake_asset_decimals)} ${b.stake_symbol}`, inline: true},
 			{ name: '\u200B', value: '\u200B' , inline: true}
 		)
+	const date = formatTimestamp(challenge_txts);
+	if (date)
+		msg.addFields({ name: "Date", value: date });
 	sendToDiscord(msg);
 });
 
@@ -118,6 +124,13 @@ function getExplorerURL(network, type, arg) {
 		case "Kava":
 			return `${conf.explorerURLs[network]}${type}/${arg}`;
 	}
+}
+
+function formatTimestamp(ts) {
+	if (typeof ts !== 'number' || !(ts > 0))
+		return null;
+	const date = new Date(ts * 1000);
+	return Number.isNaN(date.getTime()) ? null : date.toISOString().replace('T', ' ').replace(/\.\d{3}Z$/, ' UTC');
 }
 
 exports.init = init;
